@@ -9,7 +9,39 @@ def citeste_argumentele():
     """Citeste argumentele din linia de comanda si le returneaza."""
     parser = argparse.ArgumentParser(description="Cauta fisiere si foldere.")  # creeaza cititorul
     parser.add_argument("root", help="folderul de pornire")  # obligatoriu
-    return parser.parse_args()  # returneaza args.root
+    parser.add_argument("--name", help="text din nume")  # optional
+    parser.add_argument("--ext", help="extensia (ex: .pdf)")  # optional
+    parser.add_argument("--min", type=int, help="marime minima in bytes")  # optional, numar
+    parser.add_argument("--max", type=int, help="marime maxima in bytes")  # optional, numar
+    return parser.parse_args()  # returneaza args.root, args.name etc.
+
+
+def se_potriveste(cale, este_fisier, args):
+    """Returneaza True daca elementul trece de toate filtrele."""
+    nume = os.path.basename(cale)  # doar numele, fara cale
+
+    if args.name and args.name.lower() not in nume.lower():  # textul nu e in nume
+        return False  # respins
+
+    if args.ext or args.min is not None or args.max is not None:  # filtre doar pt fisiere
+        if not este_fisier:  # e folder
+            return False  # respins
+
+    if args.ext:  # s-a dat --ext
+        extensie = args.ext.lower()  # litere mici
+        if not extensie.startswith("."):  # "pdf" -> ".pdf"
+            extensie = "." + extensie  # adauga punctul
+        if not nume.lower().endswith(extensie):  # alta extensie
+            return False  # respins
+
+    if args.min is not None or args.max is not None:  # s-a dat --min sau --max
+        marime = os.path.getsize(cale)  # marimea in bytes
+        if args.min is not None and marime < args.min:  # prea mic
+            return False  # respins
+        if args.max is not None and marime > args.max:  # prea mare
+            return False  # respins
+
+    return True  # a trecut de toate filtrele
 
 
 def avertisment(eroare):
@@ -18,7 +50,7 @@ def avertisment(eroare):
 
 
 def main():
-    """Parcurge recursiv radacina si afiseaza toate fisierele si folderele."""
+    """Parcurge recursiv radacina si afiseaza ce se potriveste."""
     args = citeste_argumentele()  # citeste comanda
     radacina = os.path.abspath(args.root)  # cale completa
 
@@ -33,14 +65,18 @@ def main():
         fisiere.sort()  # ordine alfabetica
 
         for nume in subfoldere:  # fiecare subfolder
-            print(os.path.join(folder, nume))  # afiseaza calea completa
-            gasite += 1  # creste contorul
+            cale = os.path.join(folder, nume)  # cale completa
+            if se_potriveste(cale, False, args):  # False = folder
+                print(cale)  # afiseaza
+                gasite += 1  # creste contorul
 
         for nume in fisiere:  # fiecare fisier
-            print(os.path.join(folder, nume))  # afiseaza calea completa
-            gasite += 1  # creste contorul
+            cale = os.path.join(folder, nume)  # cale completa
+            if se_potriveste(cale, True, args):  # True = fisier
+                print(cale)  # afiseaza
+                gasite += 1  # creste contorul
 
-    if gasite == 0:  # folder gol
+    if gasite == 0:  # nimic gasit
         print("Niciun rezultat.")  # mesaj
 
 
